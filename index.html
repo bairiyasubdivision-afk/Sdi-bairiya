@@ -1065,7 +1065,7 @@ input.dup-acct{border-color:#d92d20!important;background:#fff5f5!important;box-s
 <div class="tab-content active" id="ta-tab">
   <div class="container">
 
-  <div class="build-stamp">v7.58 · 17.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
+  <div class="build-stamp">v7.59 · 20.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
   <div class="info-banner"><b>How to use</b>
     <ol>
       <li>Select the month &rarr; tap a date on the calendar.</li>
@@ -4457,14 +4457,15 @@ var HOLIDAYS_BUILTIN={
 };
 // जिन वर्षों की मानक सूची इस बिल्ड में अधिकृत है — इनके लिए सहेजी गई (पुरानी/ग़लत)
 // प्रविष्टियाँ हटाकर मानक सूची चलाई जाती है।
-var HOLIDAY_YEARS_AUTHORITATIVE={2024:1,2025:1,2026:1,2027:1};
+var HOLIDAY_YEARS_AUTHORITATIVE={2024:1,2025:1,2026:1};
 // जिन वर्षों की सरकारी सूची अभी जारी नहीं — इनके लिए केवल राष्ट्रीय अवकाश हैं।
-var HOLIDAY_PROVISIONAL_YEARS={2028:1,2029:1,2030:1};
+// v7.59 — 2027 भी अनंतिम: UP परिमंडल की सूची अभी जारी नहीं (केवल 14 अनिवार्य अवकाश अधिसूचित)।
+var HOLIDAY_PROVISIONAL_YEARS={2027:1,2028:1,2029:1,2030:1};
 var holidays={};
 for(var _hk in HOLIDAYS_BUILTIN)holidays[_hk]=HOLIDAYS_BUILTIN[_hk];
 
-// सहेजे गए अवकाशों के साथ मिलाएँ: मानक (अधिकृत) तारीख़ें हमेशा जीतेंगी; 2028–2030
-// की उपयोगकर्ता-जोड़ी तारीख़ें सुरक्षित रहेंगी। 2024–2027 की पुरानी ग़लत प्रविष्टियाँ
+// सहेजे गए अवकाशों के साथ मिलाएँ: मानक (अधिकृत) तारीख़ें हमेशा जीतेंगी; 2027–2030
+// की उपयोगकर्ता-जोड़ी तारीख़ें सुरक्षित रहेंगी। 2024–2026 की पुरानी ग़लत प्रविष्टियाँ
 // हट जाएँगी ताकि सुधरी हुई सरकारी तारीख़ें लागू हों।
 function mergeHolidays(saved){
   saved=saved||{};var merged={};
@@ -6095,6 +6096,8 @@ function renderHolidayDisplay(){
   var warn='';
   if(!yearHols.length){
     warn='<div style="background:#fff4e5;border:1px solid #ffcc80;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.8rem;line-height:1.5;color:#8a5300;">⚠️ <b>'+y+' की अवकाश-सूची उपलब्ध नहीं है।</b> कैलेंडर और वर्क-लॉग में कोई दिन छुट्टी के रूप में चिह्नित नहीं होगा — सभी दिन कार्य-दिवस माने जा रहे हैं। ऊपर “Add / Edit Holidays” से तारीख़ें जोड़ें।</div>';
+  } else if(HOLIDAY_PROVISIONAL_YEARS[y] && y===2027){
+    warn='<div style="background:#eef4ff;border:1px solid #b9cdf0;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.8rem;line-height:1.5;color:#2a4a86;">ℹ️ <b>2027 की UP परिमंडल अवकाश-सूची अभी जारी नहीं हुई।</b> जो 14 अनिवार्य अवकाश भारत सरकार के O.M. दिनांक 08.09.2026 से अधिसूचित हैं, वे अधिकृत हैं। शेष त्योहार (होली, रामनवमी, महाशिवरात्रि, जन्माष्टमी, गणेश चतुर्थी, छठ, दुर्गा पूजा आदि) <b>अनंतिम</b> हैं — CGEWCC लखनऊ द्वारा चुने जाने वाले 3 परिवर्तनीय अवकाश तथा प्रतिबंधित अवकाश की सूची आने पर इन्हें जाँच लें। 15.08.2027 को स्वतंत्रता दिवस तथा ईद-ए-मिलाद दोनों हैं और रविवार है, अतः कोई स्थानापन्न अवकाश नहीं मिलेगा।</div>';
   } else if(HOLIDAY_PROVISIONAL_YEARS[y]){
     warn='<div style="background:#eef4ff;border:1px solid #b9cdf0;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:0.8rem;line-height:1.5;color:#2a4a86;">ℹ️ <b>'+y+' की सरकारी अवकाश-सूची अभी जारी नहीं हुई।</b> फ़िलहाल केवल राष्ट्रीय अवकाश (गणतंत्र दिवस, स्वतंत्रता दिवस, गांधी जयंती) दिखाए गए हैं। बाक़ी त्योहारों की तारीख़ें अधिसूचना आने पर जोड़ें — तब तक वे दिन छुट्टी नहीं दिखेंगे।</div>';
   }
