@@ -1065,7 +1065,7 @@ input.dup-acct{border-color:#d92d20!important;background:#fff5f5!important;box-s
 <div class="tab-content active" id="ta-tab">
   <div class="container">
 
-  <div class="build-stamp">v7.59 · 20.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
+  <div class="build-stamp">v7.61 · 28.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
   <div class="info-banner"><b>How to use</b>
     <ol>
       <li>Select the month &rarr; tap a date on the calendar.</li>
@@ -3029,6 +3029,34 @@ input.dup-acct{border-color:#d92d20!important;background:#fff5f5!important;box-s
   };
 
   var editingOfficeIdx=-1;
+  // v7.61 — journey ke leg par type kiya Km master-data table me turant save karne ke liye
+  window.updateOfficeDistance=function(name,dist){
+    if(!name)return false;
+    var d=ensureData();if(!d||!d.offices)return false;
+    var nm=String(name).toLowerCase(),hit=false;
+    for(var i=0;i<d.offices.length;i++){
+      if(String(d.offices[i].name).toLowerCase()===nm){d.offices[i].dist=parseFloat(dist)||0;hit=true;break;}
+    }
+    if(!hit)return false;
+    saveData(d);
+    if(typeof syncAllOffices==='function')syncAllOffices();
+    if(typeof renderOfficeTable==='function')renderOfficeTable();
+    return true;
+  };
+  window.addOfficeFromJourney=function(name,dist,type){
+    if(!name)return false;
+    var d=ensureData();if(!d||!d.offices)return false;
+    var nm=String(name).toLowerCase();
+    for(var i=0;i<d.offices.length;i++){if(String(d.offices[i].name).toLowerCase()===nm){return window.updateOfficeDistance(name,dist);}}
+    d.offices.push({name:name,dist:parseFloat(dist)||0,type:type||'Other'});
+    var typeOrder={SO:0,BO:1,Office:2,Other:3};
+    d.offices.sort(function(a,b){return (typeOrder[a.type]||9)-(typeOrder[b.type]||9)||a.name.localeCompare(b.name);});
+    saveData(d);
+    if(typeof syncAllOffices==='function')syncAllOffices();
+    if(typeof renderOfficeTable==='function')renderOfficeTable();
+    return true;
+  };
+
   window.editOffice=function(idx){
     var d=ensureData();
     var o=d.offices[idx];
@@ -4993,7 +5021,7 @@ function renderLegs(){
     if(idx>0){var _dOff=parseInt(leg.returnDayOffset,10)||0;dayCtl='<div class="lf" style="min-width:118px;"><label>Day (+N)</label><input type="number" id="legDayOffset_'+idx+'" min="0" max="31" step="1" value="'+_dOff+'" title="0 = journey day, 1 = next day, 2 = day after ..." onchange="onLegDayOffsetChange('+idx+')"></div><div class="lf" style="min-width:164px;"><label>Leg date</label><div id="legDateLbl_'+idx+'" style="font-size:0.85rem;padding:6px 0;color:#16213E;font-weight:600;">'+legDateLabel(_dOff)+'</div></div>';}
     if(isRet){toHTML='<div class="lf"><label>To</label><input type="text" value="'+esc(leg.to)+'" readonly></div>'+dayCtl;}
     else if(leg.isCustom){toHTML='<div class="lf"><label>To (Custom Place)</label><input type="text" id="legTo_'+idx+'" value="'+esc(leg.to)+'" placeholder="Enter office/place name" onchange="onCustomOfficeChange('+idx+')"><button class="btn btn-sm btn-secondary" onclick="switchToDropdown('+idx+')" style="margin-left:4px;font-size:0.75rem;padding:2px 6px;" title="Switch back to list">&#8634;</button></div>'+dayCtl;}
-    else{toHTML='<div class="lf"><label>To (Office)</label><select id="legTo_'+idx+'" onchange="onLegOfficeChange('+idx+')">'+buildOfficeDDL()+'</select></div>'+dayCtl;}
+    else{toHTML='<div class="lf"><label>To (Office)</label><input type="text" id="legToSearch_'+idx+'" placeholder="\u0938\u0947\u0935\u093e \u0916\u094b\u091c\u0947\u0902 / Search office" oninput="filterLegOfficeDDL('+idx+')" autocomplete="off" style="margin-bottom:4px;width:100%;box-sizing:border-box;"><select id="legTo_'+idx+'" onchange="onLegOfficeChange('+idx+')">'+buildOfficeDDL()+'</select></div>'+dayCtl;}
     // Departure / Arrival — v7.57: दोनों खाने editable रहते हैं। जो खाना अधिकारी ने
     // आख़िर में भरा वही leg चलाता है; दूसरा (गणना किया हुआ) हरे रंग + "calc" निशान से दिखता है।
     var depCalc=!!leg.depAutoCalc;
@@ -5132,6 +5160,33 @@ function onLegDistLookup(idx){
 }
 window.applyLegDistance=applyLegDistance;
 window.onLegDistLookup=onLegDistLookup;
+
+// v7.61 — \u0926\u092b\u093c\u094d\u0924\u0930-\u0938\u0942\u091a\u0940 \u0915\u0947 \u090a\u092a\u0930 \u0916\u094b\u091c \u092c\u0949\u0915\u094d\u0938: \u0928\u093e\u092e (\u0905\u0902\u0917\u094d\u0930\u0947\u091c\u0940/\u0939\u093f\u0902\u0926\u0940) \u0938\u0947 \u0938\u0942\u091a\u0940 \u091b\u093e\u0902\u091f\u0924\u093e \u0939\u0948\u0964
+function filterLegOfficeDDL(idx){
+  var q=document.getElementById('legToSearch_'+idx);
+  var sel=document.getElementById('legTo_'+idx);
+  if(!q||!sel||!sel.options)return;
+  var s=String(q.value||'').trim().toLowerCase();
+  var groups=sel.querySelectorAll('optgroup');
+  for(var g=0;g<groups.length;g++){
+    var any=false,opts=groups[g].querySelectorAll('option');
+    for(var i=0;i<opts.length;i++){
+      var t=String(opts[i].textContent||'').toLowerCase();
+      var show=(!s||t.indexOf(s)>=0);
+      opts[i].hidden=!show;opts[i].style.display=show?'':'none';
+      if(show)any=true;
+    }
+    groups[g].hidden=!any;groups[g].style.display=any?'':'none';
+  }
+  for(var j=0;j<sel.options.length;j++){
+    var o=sel.options[j];
+    if(o.parentNode&&o.parentNode.tagName==='OPTGROUP')continue;
+    var tt=String(o.textContent||'').toLowerCase();
+    var sh=(!s||tt.indexOf(s)>=0);
+    o.hidden=!sh;o.style.display=sh?'':'none';
+  }
+}
+window.filterLegOfficeDDL=filterLegOfficeDDL;
 
 function onLegOfficeChange(idx){
   var sel=document.getElementById('legTo_'+idx);
@@ -5363,7 +5418,9 @@ function onLegDistChange(idx){
     setTimeout(function(){
       if(!confirm('The saved distance for "'+name+'" is '+existing.dist+' km, but you entered '+leg.dist+' km.\n\nUpdate it everywhere to '+leg.dist+' km? It will then auto-fill in future journeys.\n\nOK = update, Cancel = keep it for this journey only.'))return;
       existing.dist=parseFloat(leg.dist);
-      if(typeof ensureData==='function'){
+      var _saved=false;
+      if(typeof window.updateOfficeDistance==='function')_saved=window.updateOfficeDistance(name,leg.dist);
+      if(!_saved&&typeof ensureData==='function'){
         var d=ensureData();
         for(var q=0;q<d.offices.length;q++){
           if(String(d.offices[q].name).toLowerCase()===String(name).toLowerCase()){d.offices[q].dist=parseFloat(leg.dist);break;}
@@ -5379,14 +5436,16 @@ function onLegDistChange(idx){
   if(!leg.isCustom)return;
   setTimeout(function(){
     if(!confirm('Save "'+leg.to+'" with '+leg.dist+' km distance from HQ for future use?\n\nThis will appear in the office dropdown next time.\n\nClick OK to save, Cancel to skip.'))return;
-    if(typeof ensureData==='function'){
+    var _added=false;
+    if(typeof window.addOfficeFromJourney==='function')_added=window.addOfficeFromJourney(leg.to,leg.dist,'Other');
+    if(!_added&&typeof ensureData==='function'){
       var d2=ensureData();
       d2.offices.push({name:leg.to,dist:leg.dist,type:'Other'});
       var typeOrder={SO:0,BO:1,Office:2,Other:3};
       d2.offices.sort(function(a,b){return (typeOrder[a.type]||9)-(typeOrder[b.type]||9)||a.name.localeCompare(b.name);});
       if(typeof saveData==='function')saveData(d2);
     }
-    allOffices.push({name:leg.to,dist:leg.dist,type:'Other',name_hi:''});
+    if(!allOffices.some(function(o){return String(o.name).toLowerCase()===String(leg.to).toLowerCase();}))allOffices.push({name:leg.to,dist:leg.dist,type:'Other',name_hi:''});
     if(typeof renderLegs==='function')renderLegs();
     if(typeof showToast==='function')showToast('"'+leg.to+'" saved! Will appear in dropdown next time.');
     else alert('"'+leg.to+'" saved for future use!');
@@ -5644,6 +5703,12 @@ function saveDayJourney(){
     if(_L.departure&&_L.arrival){var _dm=timeToMin(_L.arrival)-timeToMin(_L.departure);if(_dm<0)_dm+=1440;_prevEnd=_o*1440+timeToMin(_L.departure)+_dm;}
     else if(_L.arrival){_prevEnd=_o*1440+timeToMin(_L.arrival);}
   }
+  // v7.61 — \u092c\u093f\u0928\u093e \u0935\u093e\u092a\u0938\u0940-leg (open) \u091c\u0930\u094d\u0928\u0940 \u092a\u0930 \u0938\u093e\u092b\u093c \u091a\u0947\u0924\u093e\u0935\u0928\u0940
+  var _hasRetLeg=false;
+  for(var _r=0;_r<currentLegs.length;_r++){if(currentLegs[_r].isReturn)_hasRetLeg=true;}
+  if(!_hasRetLeg){
+    if(!confirm('\u26a0\ufe0f WARNING \u2014 open journey (no return leg to HQ)\n\nDate: '+selectedDate+'\n\nIs journey ka koi return leg nahi hai. Aisi journey OPEN rehti hai aur TA Bill / Tour Diary mein alag se flag hoti hai.\n\nOK = save anyway, Cancel = go back and add the return leg.'))return;
+  }
   err.classList.remove('show');
 
   var mi=getMonthIdx(),y=getYear(),dayNum=parseInt(selectedDate.split('.')[0]);
@@ -5692,10 +5757,11 @@ function saveDayJourney(){
   journey.depTime=firstDep||'';journey.retTime=lastArr||'';
   if(firstDep)journey.depDT=y+'-'+pad2(mi+1)+'-'+pad2(dayNum)+'T'+firstDep+':00';
   if(lastArr){var lastArrMin=timeToMin(lastArr);var firstDepMin=firstDep?timeToMin(firstDep):0;
-    var retDay=dayNum;var hasRetOff=false;
-    currentLegs.forEach(function(l){if(l.isReturn&&l.returnDayOffset)hasRetOff=true;});
-    if(hasRetOff)retDay=Math.min(dayNum+1,getDaysInMonth());
-    else if(firstDepMin&&lastArrMin<firstDepMin)retDay=dayNum+1;
+    // v7.61 — \u0935\u093e\u092a\u0938\u0940 \u0915\u0940 \u0924\u093e\u0930\u0940\u0916\u093c \u0909\u0938\u0940 leg \u0915\u0947 Day (+N) \u0938\u0947 \u0924\u092f \u0939\u094b
+    var retDay=dayNum;var _retOff=0;
+    for(var _rl=currentLegs.length-1;_rl>=0;_rl--){if(currentLegs[_rl].arrival){_retOff=parseInt(currentLegs[_rl].returnDayOffset,10)||0;break;}}
+    retDay=dayNum+_retOff;
+    if(!_retOff&&firstDepMin&&lastArrMin<firstDepMin)retDay=dayNum+1;
     journey.retDT=y+'-'+pad2(mi+1)+'-'+pad2(Math.min(retDay,getDaysInMonth()))+'T'+lastArr+':00';}
 
   // DA calculation (v7.21) — single source of truth: recalcJourneyDA() reads
@@ -5853,6 +5919,19 @@ function renderJourneyList(){
 // Journeys belonging to the SELECTED bill month/year only. All months are
 // kept in storage; the UI list, diary, TA bill and summary must all agree.
 function _dk(dmy){var p=String(dmy||"").split(".");return p.length===3?(p[2]+p[1]+p[0]):String(dmy||"");}
+// v7.61 — \u091c\u093f\u0928 \u091c\u0930\u094d\u0928\u0940 \u092e\u0947\u0902 \u0935\u093e\u092a\u0938\u0940-leg \u0928\u0939\u0940\u0902 \u0939\u0948 (open journey) \u2014 \u0909\u0928\u0915\u0940 \u0924\u093e\u0930\u0940\u0916\u093c\u094b\u0902 \u0915\u0940 \u0938\u0942\u091a\u0940
+function getOpenJourneyDates(list){
+  var out=[];
+  (list||[]).forEach(function(j){
+    var lg=(j&&j.legs)||[];
+    if(!lg.length)return;
+    var hr=false;for(var i=0;i<lg.length;i++){if(lg[i].isReturn)hr=true;}
+    if(!hr)out.push(j.date);
+  });
+  return out;
+}
+window.getOpenJourneyDates=getOpenJourneyDates;
+
 function getMonthJourneys(){
   var mi=getMonthIdx(),y=getYear();
   return journeys.filter(function(j){
@@ -6230,6 +6309,11 @@ async function generateTourDiary(){
     var ok=await loadDocx();
     if(!ok){window.showToastErr('⚠️ Word (docx) लाइब्रेरी लोड नहीं हो सकी — ऐप दोबारा खोलें। (लाइब्रेरी ऐप में ही embedded है, इंटरनेट की ज़रूरत नहीं।)');return;}
     if(!initDocx())return;
+    // v7.61 — open journeys (\u092c\u093f\u0928\u093e \u0935\u093e\u092a\u0938\u0940-leg) \u0915\u0940 \u0924\u093e\u0930\u0940\u0916\u093c\u094b\u0902 \u0915\u0947 \u0938\u093e\u0925 \u091a\u0947\u0924\u093e\u0935\u0928\u0940
+    var _ojTD=getOpenJourneyDates(getMonthJourneys());
+    if(_ojTD.length){
+      if(!confirm('\u26a0\ufe0f WARNING \u2014 Tour Diary\n\n'+_ojTD.length+' journey(s) have NO return leg to HQ (open journey):\n\n'+_ojTD.join(', ')+'\n\nIn journeys Diary mein onward-only dikhengi aur DA adhoora rah sakta hai. Edit the journey and add the return leg, or OK to continue.'))return;
+    }
     var legs=buildLegs();var mi=getMonthIdx(),y=getYear(),dim=getDaysInMonth();
     var name=document.getElementById('officerName').value,desig=document.getElementById('officerDesignation').value,month=document.getElementById('billMonth').value;
     var f1=[],f2=[];
@@ -6312,6 +6396,11 @@ async function generateTABill(){
     var ok=await loadDocx();
     if(!ok){window.showToastErr('⚠️ Word (docx) लाइब्रेरी लोड नहीं हो सकी — ऐप दोबारा खोलें। (लाइब्रेरी ऐप में ही embedded है, इंटरनेट की ज़रूरत नहीं।)');return;}
     if(!initDocx())return;
+    // v7.61 — open journeys (\u092c\u093f\u0928\u093e \u0935\u093e\u092a\u0938\u0940-leg) \u0915\u0940 \u0924\u093e\u0930\u0940\u0916\u093c\u094b\u0902 \u0915\u0947 \u0938\u093e\u0925 \u091a\u0947\u0924\u093e\u0935\u0928\u0940
+    var _ojTB=getOpenJourneyDates(getMonthJourneys());
+    if(_ojTB.length){
+      if(!confirm('\u26a0\ufe0f WARNING \u2014 TA Bill\n\n'+_ojTB.length+' journey(s) have NO return leg to HQ (open journey):\n\n'+_ojTB.join(', ')+'\n\nBill mein in journeys ka DA adhoora rah sakta hai. Edit the journey and add the return leg, or OK to continue.'))return;
+    }
     var mi=getMonthIdx(),y=getYear(),month=document.getElementById('billMonth').value;
     var name=document.getElementById('officerName').value,desig=document.getElementById('officerDesignation').value,pay=document.getElementById('officerPay').value,hq=document.getElementById('officerHQ').value;
     var mr=parseFloat(document.getElementById('mileageRate').value),dr=parseFloat(document.getElementById('daRate').value),dmd=parseFloat(document.getElementById('daMinDist').value)||8;
