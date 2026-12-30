@@ -1065,7 +1065,7 @@ input.dup-acct{border-color:#d92d20!important;background:#fff5f5!important;box-s
 <div class="tab-content active" id="ta-tab">
   <div class="container">
 
-  <div class="build-stamp">v7.61 · 28.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
+  <div class="build-stamp">v7.62 · 29.12.2026 · डेटा: अप्रैल–नवम्बर 2026</div>
   <div class="info-banner"><b>How to use</b>
     <ol>
       <li>Select the month &rarr; tap a date on the calendar.</li>
@@ -4137,7 +4137,7 @@ var purposeTemplates={
   dak_chaupal:"Conducted Dak Chaupal at {office} {office_type}",
 };
 function officeTypeLabel(n){var o=allOffices.find(function(x){return x.name===n;});if(!o)return'';if(o.type==='BO')return'BO';if(o.type==='SO')return'SO';return'';}
-function buildPurpose(pt,off,custom){if(pt==='custom'||!pt)return custom||'';var tpl=purposeTemplates[pt];if(!tpl)return custom||'';return tpl.replace('{office}',off).replace('{office_type}',officeTypeLabel(off)).trim();}
+function officeTypeLabelForPurpose(off){var ot=officeTypeLabel(off);if(!ot)return '';var n=String(off||'').trim().toUpperCase();if(n===ot.toUpperCase()||n.slice(-(ot.length+1))===' '+ot.toUpperCase())return '';return ot;}function buildPurpose(pt,off,custom){if(pt==='custom'||!pt)return custom||'';var tpl=purposeTemplates[pt];if(!tpl)return custom||'';return tpl.replace('{office}',off).replace('{office_type}',officeTypeLabelForPurpose(off)).replace(/\s+/g,' ').trim();}
 function buildOfficeDDL(){var h='<option value="">-- Select --</option>';var g={"SO":"Sub Post Offices","BO":"Branch Offices","Office":"Other Offices","Other":"Other Locations"};var o=["SO","BO","Office","Other"];for(var i=0;i<o.length;i++){var t=o[i],os=allOffices.filter(function(x){return x.type===t;});if(!os.length)continue;os.sort(function(a,b){return a.name.localeCompare(b.name);});h+='<optgroup label="'+g[t]+'">';for(var j=0;j<os.length;j++){var nm=os[j].name;var hi=os[j].name_hi||'';h+='<option value="'+nm+'">'+nm+' ('+os[j].dist+' km)'+(hi?' — '+hi:'')+'</option>';}h+='</optgroup>';}h+='<option value="__custom">Custom...</option>';return h;}
 function getOfficeDist(n){if(n===HQ_NAME)return 0;for(var i=0;i<allOffices.length;i++)if(allOffices[i].name===n)return allOffices[i].dist;return null;}
 // ============================================================
@@ -5162,7 +5162,7 @@ window.applyLegDistance=applyLegDistance;
 window.onLegDistLookup=onLegDistLookup;
 
 // v7.61 — \u0926\u092b\u093c\u094d\u0924\u0930-\u0938\u0942\u091a\u0940 \u0915\u0947 \u090a\u092a\u0930 \u0916\u094b\u091c \u092c\u0949\u0915\u094d\u0938: \u0928\u093e\u092e (\u0905\u0902\u0917\u094d\u0930\u0947\u091c\u0940/\u0939\u093f\u0902\u0926\u0940) \u0938\u0947 \u0938\u0942\u091a\u0940 \u091b\u093e\u0902\u091f\u0924\u093e \u0939\u0948\u0964
-function filterLegOfficeDDL(idx){
+function filterLegOfficeDDL(idx,noSelect){
   var q=document.getElementById('legToSearch_'+idx);
   var sel=document.getElementById('legTo_'+idx);
   if(!q||!sel||!sel.options)return;
@@ -5185,6 +5185,20 @@ function filterLegOfficeDDL(idx){
     var sh=(!s||tt.indexOf(s)>=0);
     o.hidden=!sh;o.style.display=sh?'':'none';
   }
+  // v7.62 — inspection tab ki tarah: 2-3 letter likhte hi pehla match apne aap chun jaye
+  if(noSelect||!s)return;
+  var first=null;
+  for(var k=0;k<sel.options.length;k++){
+    var o2=sel.options[k];
+    if(o2.style.display!=='none'&&o2.value&&o2.value!=='__custom'){first=o2;break;}
+  }
+  if(!first)return;
+  if(currentLegs[idx]&&currentLegs[idx].to===first.value)return;
+  sel.value=first.value;
+  var qv=q.value;
+  onLegOfficeChange(idx);
+  var q2=document.getElementById('legToSearch_'+idx);
+  if(q2){q2.value=qv;filterLegOfficeDDL(idx,true);q2.focus();try{q2.setSelectionRange(qv.length,qv.length);}catch(e){}}
 }
 window.filterLegOfficeDDL=filterLegOfficeDDL;
 
@@ -6615,7 +6629,7 @@ window.createInspectionJourney=function(dateISO,boName,boDist){
   var parts=dateISO.split('-');
   var dateDMY=parts[2]+'.'+parts[1]+'.'+parts[0];
   var y=parseInt(parts[0]),mi=parseInt(parts[1])-1,dayNum=parseInt(parts[2]);
-  var purpose=purposeTemplates.inspection.replace('{office}',boName).replace('{office_type}',officeTypeLabel(boName)).trim();
+  var purpose=buildPurpose('inspection',boName);
   var dmd=parseFloat(document.getElementById('daMinDist').value)||8;
   var da=0;
   if(boDist!==null&&boDist<dmd){da=0;}
